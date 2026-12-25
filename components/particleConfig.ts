@@ -23,6 +23,18 @@ export type ParticleConfig = {
   orbitSpeed: number;
   /** Extra canvas padding (px) so scattered particles can travel past image bounds. */
   overflowPadding: number;
+  /** ImageAtomizer: gap between sampled pixels (lower = denser). */
+  atomizerGap: number;
+  /** ImageAtomizer: square particle size in px. */
+  atomizerSize: number;
+  /** ImageAtomizer: pointer repulsion strength. */
+  atomizerMouseForce: number;
+  /** ImageAtomizer: add jittery restless motion at rest. */
+  atomizerRestless: boolean;
+  /** ImageAtomizer: force all particles to a single color. */
+  atomizerMonochrome: boolean;
+  /** ImageAtomizer: hex color used when monochrome is enabled. */
+  atomizerColor: string;
 };
 
 export const DEFAULT_PARTICLE_CONFIG: ParticleConfig = {
@@ -38,6 +50,12 @@ export const DEFAULT_PARTICLE_CONFIG: ParticleConfig = {
   orbitRadius: 1.0,
   orbitSpeed: 0.2,
   overflowPadding: 100,
+  atomizerGap: 3,
+  atomizerSize: 2,
+  atomizerMouseForce: 4000,
+  atomizerRestless: false,
+  atomizerMonochrome: false,
+  atomizerColor: "#f0d9a4",
 };
 
 export type ParticleControlField = {
@@ -63,4 +81,9 @@ export const PARTICLE_CONTROL_FIELDS: ParticleControlField[] = [
   { key: "friction", label: "Friction", min: 0.5, max: 0.98, step: 0.01, type: "range", group: "Physics" },
   { key: "orbitRadius", label: "Orbit drift radius", min: 0, max: 4, step: 0.1, type: "range", group: "Physics" },
   { key: "orbitSpeed", label: "Orbit drift speed", min: 0, max: 1.5, step: 0.05, type: "range", group: "Physics" },
+  { key: "atomizerGap", label: "Pixel gap (lower = denser)", min: 1, max: 8, step: 1, type: "range", group: "Atomizer" },
+  { key: "atomizerSize", label: "Pixel size (px)", min: 1, max: 6, step: 1, type: "range", group: "Atomizer" },
+  { key: "atomizerMouseForce", label: "Mouse force", min: 500, max: 12000, step: 250, type: "range", group: "Atomizer" },
+  { key: "atomizerRestless", label: "Restless jitter", type: "checkbox", group: "Atomizer" },
+  { key: "atomizerMonochrome", label: "Monochrome mode", type: "checkbox", group: "Atomizer" },
 ];

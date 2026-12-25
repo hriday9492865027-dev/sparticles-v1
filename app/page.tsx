@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PhotoParticlesCanvas } from "../components/PhotoParticlesCanvas";
+import { ImageAtomizerCanvas } from "../components/ImageAtomizerCanvas";
 import { ParticleControls, loadSavedParticleConfig } from "../components/ParticleControls";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "../components/particleConfig";
 
 type Stats = { count: number; width: number; height: number };
+type EngineMode = "photo-particles" | "atomizer";
 
 export default function HomePage() {
   const [config, setConfig] = useState<ParticleConfig>(DEFAULT_PARTICLE_CONFIG);
+  const [engine, setEngine] = useState<EngineMode>("photo-particles");
   const [src, setSrc] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
@@ -62,7 +65,18 @@ export default function HomePage() {
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">✳</span> SPARTICLE<span className="brand-dot">.</span></a>
         <div className="top-meta"><span className="live-dot" /> BROWSER-BASED · YOUR PHOTOS STAY LOCAL</div>
-        <a className="github-link" href="https://github.com/ThorOdinson246/photo-particles" target="_blank" rel="noreferrer">ENGINE ↗</a>
+        <a
+          className="github-link"
+          href={
+            engine === "atomizer"
+              ? "https://github.com/elliottprogrammer/image-atomizer-js"
+              : "https://github.com/ThorOdinson246/photo-particles"
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          ENGINE ↗
+        </a>
       </header>
 
       <section className="hero">
@@ -82,14 +96,24 @@ export default function HomePage() {
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); loadFile(e.dataTransfer.files[0]); }}>
           {src ? (
-            <div className="portrait-frame" key={replayKey}>
-              <PhotoParticlesCanvas
-                key={`${replayKey}-${src}`}
-                src={src}
-                alt="Your photo transformed into colored particles"
-                config={config}
-                onStats={setStats}
-              />
+            <div className="portrait-frame" key={`${engine}-${replayKey}`}>
+              {engine === "atomizer" ? (
+                <ImageAtomizerCanvas
+                  key={`atomizer-${replayKey}-${src}`}
+                  src={src}
+                  alt="Your photo transformed into atomized particles"
+                  config={config}
+                  onStats={setStats}
+                />
+              ) : (
+                <PhotoParticlesCanvas
+                  key={`photo-${replayKey}-${src}`}
+                  src={src}
+                  alt="Your photo transformed into colored particles"
+                  config={config}
+                  onStats={setStats}
+                />
+              )}
             </div>
           ) : (
             <button className="upload-prompt" onClick={() => inputRef.current?.click()}>
@@ -107,7 +131,29 @@ export default function HomePage() {
 
         <div className="action-row">
           <button className="primary-button" onClick={() => src ? replay() : inputRef.current?.click()}>{src ? "↻  Replay formation" : "＋  Choose a photograph"}</button>
-          {src && <span className="interaction-hint">CLICK &amp; DRAG THROUGH THE PARTICLES TO SCATTER THEM</span>}
+          <div className="engine-switch" role="group" aria-label="Particle engine">
+            <button
+              type="button"
+              className={engine === "photo-particles" ? "is-active" : ""}
+              onClick={() => { setEngine("photo-particles"); setStats(null); }}
+            >
+              Orbital Dots
+            </button>
+            <button
+              type="button"
+              className={engine === "atomizer" ? "is-active" : ""}
+              onClick={() => { setEngine("atomizer"); setStats(null); }}
+            >
+              Atomizer
+            </button>
+          </div>
+          {src && (
+            <span className="interaction-hint">
+              {engine === "atomizer"
+                ? "MOVE YOUR POINTER OVER THE PARTICLES TO REPEL THEM"
+                : "CLICK & DRAG THROUGH THE PARTICLES TO SCATTER THEM"}
+            </span>
+          )}
         </div>
       </section>
 
