@@ -22,7 +22,7 @@ export function ParticleControls({
   config,
   onChange,
   stats,
-  defaultOpen = true,
+  defaultOpen = false,
 }: ParticleControlsProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [copied, setCopied] = useState(false);
