@@ -10,6 +10,11 @@
 
 import { useEffect, useRef } from "react";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "./particleConfig";
+import {
+  createFormationMorph,
+  getMorphTarget,
+  type FormationMorph,
+} from "./formationShapes";
 
 type PhotoParticlesCanvasProps = {
   src: string;
@@ -148,6 +153,9 @@ export function PhotoParticlesCanvas({
     let touchForce = 0;
     let loadedImg: HTMLImageElement | null = null;
     let firstBuild = true;
+    let morph: FormationMorph | null = null;
+    let morphCx = 0;
+    let morphCy = 0;
 
     const sampleSize = 140;
 
@@ -295,8 +303,15 @@ export function PhotoParticlesCanvas({
         }
       }
 
+      const shouldMorph = firstBuild;
       firstBuild = false;
       particles = next;
+      morphCx = centerX;
+      morphCy = centerY;
+      morph =
+        shouldMorph && particles.length > 0
+          ? createFormationMorph(particles.length, centerX, centerY, displayW, displayH)
+          : null;
       onStatsRef.current?.({
         count: particles.length,
         width: wrapW,
@@ -337,13 +352,35 @@ export function PhotoParticlesCanvas({
         return;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      applyTouchForce();
+      const now = performance.now();
       const cfg = configRef.current;
       const w = canvas.width;
       const h = canvas.height;
-      for (let i = 0; i < particles.length; i++) {
-        particles[i].update(w, h, cfg);
-        particles[i].draw(ctx);
+
+      if (morph) {
+        let stillMorphing = false;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const target = getMorphTarget(morph, now, i, p.homeX, p.homeY, morphCx, morphCy);
+          if (target) {
+            stillMorphing = true;
+            p.x += (target.x - p.x) * 0.22;
+            p.y += (target.y - p.y) * 0.22;
+            p.vx = 0;
+            p.vy = 0;
+          } else {
+            p.x = p.homeX;
+            p.y = p.homeY;
+          }
+          p.draw(ctx);
+        }
+        if (!stillMorphing) morph = null;
+      } else {
+        applyTouchForce();
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].update(w, h, cfg);
+          particles[i].draw(ctx);
+        }
       }
       animationId = requestAnimationFrame(animate);
     };

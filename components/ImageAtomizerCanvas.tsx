@@ -10,6 +10,11 @@
 
 import { useEffect, useRef } from "react";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "./particleConfig";
+import {
+  createFormationMorph,
+  getMorphTarget,
+  type FormationMorph,
+} from "./formationShapes";
 
 type ImageAtomizerCanvasProps = {
   src: string;
@@ -96,6 +101,9 @@ export function ImageAtomizerCanvas({
     let loadedImg: HTMLImageElement | null = null;
     let firstBuild = true;
     let frameData: ImageData | null = null;
+    let morph: FormationMorph | null = null;
+    let morphCx = 0;
+    let morphCy = 0;
 
     const buildParticles = () => {
       if (!loadedImg || !loadedImg.naturalWidth || !loadedImg.naturalHeight) return;
@@ -166,8 +174,15 @@ export function ImageAtomizerCanvas({
       }
 
       shuffleInPlace(next);
+      const shouldMorph = firstBuild;
       firstBuild = false;
       particles = next;
+      morphCx = cw / 2;
+      morphCy = ch / 2;
+      morph =
+        shouldMorph && particles.length > 0
+          ? createFormationMorph(particles.length, morphCx, morphCy, drawW, drawH)
+          : null;
       onStatsRef.current?.({ count: particles.length, width: cw, height: ch });
     };
 
@@ -182,40 +197,64 @@ export function ImageAtomizerCanvas({
         const mouseForceCfg = cfg.atomizerMouseForce;
         const restless = cfg.atomizerRestless;
         const len = particles.length;
+        const now = performance.now();
+        let stillMorphing = false;
 
         for (let i = 0; i < len; i++) {
           const p = particles[i];
-          const dx = p.gravityX - p.x;
-          const dy = p.gravityY - p.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-          const angle = Math.atan2(dy, dx);
-          let force = distance * 0.008;
+          if (morph) {
+            const target = getMorphTarget(
+              morph,
+              now,
+              i,
+              p.gravityX,
+              p.gravityY,
+              morphCx,
+              morphCy
+            );
+            if (target) {
+              stillMorphing = true;
+              p.x += (target.x - p.x) * 0.22;
+              p.y += (target.y - p.y) * 0.22;
+              p.vx = 0;
+              p.vy = 0;
+            } else {
+              p.x = p.gravityX;
+              p.y = p.gravityY;
+            }
+          } else {
+            const dx = p.gravityX - p.x;
+            const dy = p.gravityY - p.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx);
+            let force = distance * 0.008;
 
-          if (restless) {
-            force += Math.random() * 0.1 - 0.05;
-          } else if (force < 0.01 && mx < 0) {
-            p.x = p.gravityX;
-            p.y = p.gravityY;
+            if (restless) {
+              force += Math.random() * 0.1 - 0.05;
+            } else if (force < 0.01 && mx < 0) {
+              p.x = p.gravityX;
+              p.y = p.gravityY;
+            }
+
+            let mf = 0;
+            let mAngle = 0;
+            if (mx >= 0 && mouseForceCfg > 0) {
+              const mdx = p.x - mx;
+              const mdy = p.y - my;
+              const distSq = mdx * mdx + mdy * mdy;
+              mf = Math.min(mouseForceCfg / Math.max(1, distSq), mouseForceCfg * 0.02);
+              mAngle = Math.atan2(mdy, mdx);
+            }
+
+            p.vx += force * Math.cos(angle) + mf * Math.cos(mAngle);
+            p.vy += force * Math.sin(angle) + mf * Math.sin(mAngle);
+
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+
+            p.x += p.vx;
+            p.y += p.vy;
           }
-
-          let mf = 0;
-          let mAngle = 0;
-          if (mx >= 0 && mouseForceCfg > 0) {
-            const mdx = p.x - mx;
-            const mdy = p.y - my;
-            const distSq = mdx * mdx + mdy * mdy;
-            mf = Math.min(mouseForceCfg / Math.max(1, distSq), mouseForceCfg * 0.02);
-            mAngle = Math.atan2(mdy, mdx);
-          }
-
-          p.vx += force * Math.cos(angle) + mf * Math.cos(mAngle);
-          p.vy += force * Math.sin(angle) + mf * Math.sin(mAngle);
-
-          p.vx *= 0.94;
-          p.vy *= 0.94;
-
-          p.x += p.vx;
-          p.y += p.vy;
 
           const px = ~~p.x;
           const py = ~~p.y;
@@ -235,6 +274,7 @@ export function ImageAtomizerCanvas({
             }
           }
         }
+        if (morph && !stillMorphing) morph = null;
 
         ctx.putImageData(frameData, 0, 0);
       }
