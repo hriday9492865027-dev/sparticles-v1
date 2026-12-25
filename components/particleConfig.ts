@@ -17,6 +17,8 @@ export type ParticleConfig = {
   opacityMin: number;
   /** Particle opacity scale added on top of density. */
   opacityScale: number;
+  /** Use the sampled pixel RGB from the source image instead of a single ink color. */
+  useImageColor: boolean;
   /** Ink RGB. */
   inkR: number;
   inkG: number;
@@ -91,6 +93,7 @@ export const DEFAULT_PARTICLE_CONFIG: ParticleConfig = {
   jitter: 0,
   opacityMin: 0.28,
   opacityScale: 0.72,
+  useImageColor: true,
   inkR: 226,
   inkG: 202,
   inkB: 151,
@@ -138,6 +141,7 @@ export const PARTICLE_CONTROL_FIELDS: ParticleControlField[] = [
   { key: "densityMin", label: "Density min (noise filter)", min: 0, max: 0.2, step: 0.005, type: "range", group: "Matting" },
   { key: "opacityMin", label: "Min opacity", min: 0, max: 1, step: 0.01, type: "range", group: "Look" },
   { key: "opacityScale", label: "Opacity scale", min: 0, max: 1.5, step: 0.01, type: "range", group: "Look" },
+  { key: "useImageColor", label: "Match image colors", type: "checkbox", group: "Look" },
   { key: "inkR", label: "Ink R", min: 0, max: 255, step: 1, type: "range", group: "Look" },
   { key: "inkG", label: "Ink G", min: 0, max: 255, step: 1, type: "range", group: "Look" },
   { key: "inkB", label: "Ink B", min: 0, max: 255, step: 1, type: "range", group: "Look" },

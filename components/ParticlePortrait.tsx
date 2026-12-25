@@ -91,6 +91,9 @@ type Particle = {
   r: number;
   a: number;
   alpha: number;
+  cr: number;
+  cg: number;
+  cb: number;
   shade: number;
   scatter: number;
   spread: number;
@@ -392,6 +395,9 @@ export function ParticlePortrait({
             ),
             a: targetA,
             alpha: 0,
+            cr: r,
+            cg: g,
+            cb: b,
             shade: lum,
             scatter: 0.65 + Math.random() * 0.7,
             spread,
@@ -735,9 +741,13 @@ export function ParticlePortrait({
         p.alpha = p.a;
       }
 
-      const k = shadeBase + p.shade * cfg.shadeMix;
       ctx.beginPath();
-      ctx.fillStyle = `rgba(${Math.round(ink.r * k)}, ${Math.round(ink.g * k)}, ${Math.round(ink.b * k)}, ${p.alpha})`;
+      if (cfg.useImageColor) {
+        ctx.fillStyle = `rgba(${p.cr}, ${p.cg}, ${p.cb}, ${p.alpha})`;
+      } else {
+        const k = shadeBase + p.shade * cfg.shadeMix;
+        ctx.fillStyle = `rgba(${Math.round(ink.r * k)}, ${Math.round(ink.g * k)}, ${Math.round(ink.b * k)}, ${p.alpha})`;
+      }
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
