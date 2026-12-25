@@ -15,7 +15,7 @@ type ParticleControlsProps = {
   defaultOpen?: boolean;
 };
 
-const STORAGE_KEY = "particle-portrait-config-v1";
+const STORAGE_KEY = "photo-particles-config-v1";
 const DRAWER_WIDTH = "min(22rem, 100vw)";
 
 export function ParticleControls({
@@ -201,15 +201,6 @@ export function loadSavedParticleConfig(): ParticleConfig {
     if (!raw) return { ...DEFAULT_PARTICLE_CONFIG };
     const parsed = JSON.parse(raw) as Partial<ParticleConfig>;
     const merged = { ...DEFAULT_PARTICLE_CONFIG, ...parsed };
-    if (typeof merged.introGatherDuration === "number") {
-      merged.introGatherDuration = Math.max(0.08, Math.min(1, merged.introGatherDuration));
-    }
-    if (typeof merged.introFadeDuration === "number") {
-      merged.introFadeDuration = Math.max(0.05, Math.min(1, merged.introFadeDuration));
-    }
-    if (typeof merged.outroDuration === "number") {
-      merged.outroDuration = Math.max(0.08, Math.min(1, merged.outroDuration));
-    }
     return merged;
   } catch {
     return { ...DEFAULT_PARTICLE_CONFIG };

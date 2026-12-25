@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ParticlePortrait } from "../components/ParticlePortrait";
+import { PhotoParticlesCanvas } from "../components/PhotoParticlesCanvas";
 import { ParticleControls, loadSavedParticleConfig } from "../components/ParticleControls";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "../components/particleConfig";
 
@@ -62,7 +62,7 @@ export default function HomePage() {
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">✳</span> SPARTICLE<span className="brand-dot">.</span></a>
         <div className="top-meta"><span className="live-dot" /> BROWSER-BASED · YOUR PHOTOS STAY LOCAL</div>
-        <a className="github-link" href="https://github.com/" target="_blank" rel="noreferrer">SOURCE ↗</a>
+        <a className="github-link" href="https://github.com/ThorOdinson246/photo-particles" target="_blank" rel="noreferrer">ENGINE ↗</a>
       </header>
 
       <section className="hero">
@@ -83,9 +83,13 @@ export default function HomePage() {
           onDrop={(e) => { e.preventDefault(); setDragging(false); loadFile(e.dataTransfer.files[0]); }}>
           {src ? (
             <div className="portrait-frame" key={replayKey}>
-              <ParticlePortrait key={`${replayKey}-${src}`} src={src} alt="Your photo transformed into particles"
-                config={config} onStats={setStats} objectFit="contain"
-                scatterBleed={{left:.22,right:.22,top:.20,bottom:.20}} />
+              <PhotoParticlesCanvas
+                key={`${replayKey}-${src}`}
+                src={src}
+                alt="Your photo transformed into colored particles"
+                config={config}
+                onStats={setStats}
+              />
             </div>
           ) : (
             <button className="upload-prompt" onClick={() => inputRef.current?.click()}>
@@ -103,7 +107,7 @@ export default function HomePage() {
 
         <div className="action-row">
           <button className="primary-button" onClick={() => src ? replay() : inputRef.current?.click()}>{src ? "↻  Replay formation" : "＋  Choose a photograph"}</button>
-          {src && <span className="interaction-hint">MOVE YOUR POINTER THROUGH THE PARTICLES TO DISTURB THEM</span>}
+          {src && <span className="interaction-hint">CLICK &amp; DRAG THROUGH THE PARTICLES TO SCATTER THEM</span>}
         </div>
       </section>
 
