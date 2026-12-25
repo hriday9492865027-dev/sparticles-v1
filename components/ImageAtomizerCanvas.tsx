@@ -11,6 +11,7 @@
 import { useEffect, useRef } from "react";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "./particleConfig";
 import {
+  computeIdleOffset,
   createFormationMorph,
   getMorphTarget,
   type FormationMorph,
@@ -204,6 +205,9 @@ export function ImageAtomizerCanvas({
         const restless = cfg.atomizerRestless;
         const len = particles.length;
         const now = performance.now();
+        const tSec = now * 0.001;
+        const idleMode = cfg.idleAnimation;
+        const offset = { x: 0, y: 0 };
         let stillMorphing = false;
 
         for (let i = 0; i < len; i++) {
@@ -229,17 +233,29 @@ export function ImageAtomizerCanvas({
               p.y = p.gravityY;
             }
           } else {
-            const dx = p.gravityX - p.x;
-            const dy = p.gravityY - p.y;
+            computeIdleOffset(
+              idleMode,
+              tSec,
+              p.gravityX,
+              p.gravityY,
+              morphCx,
+              morphCy,
+              i,
+              offset
+            );
+            const targetX = p.gravityX + offset.x;
+            const targetY = p.gravityY + offset.y;
+            const dx = targetX - p.x;
+            const dy = targetY - p.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
             const angle = Math.atan2(dy, dx);
-            let force = distance * 0.008;
+            let force = distance * 0.025;
 
             if (restless) {
               force += Math.random() * 0.1 - 0.05;
-            } else if (force < 0.01 && mx < 0) {
-              p.x = p.gravityX;
-              p.y = p.gravityY;
+            } else if (idleMode === "none" && force < 0.01 && mx < 0) {
+              p.x = targetX;
+              p.y = targetY;
             }
 
             let mf = 0;

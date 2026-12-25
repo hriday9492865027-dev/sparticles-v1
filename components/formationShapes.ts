@@ -7,6 +7,17 @@
 
 export type ShapePoint = { x: number; y: number };
 
+export type IdleAnimation = "none" | "wave" | "breathe" | "ripple" | "float" | "swirl";
+
+export const IDLE_ANIMATION_OPTIONS: { id: IdleAnimation; label: string }[] = [
+  { id: "none", label: "Still" },
+  { id: "wave", label: "Wave" },
+  { id: "breathe", label: "Breathe" },
+  { id: "ripple", label: "Ripple" },
+  { id: "float", label: "Float" },
+  { id: "swirl", label: "Swirl" },
+];
+
 export type FormationMorph = {
   shapes: ShapePoint[][];
   startTime: number;
@@ -183,4 +194,65 @@ export function getMorphTarget(
     x: fromPt.x + (tx - fromPt.x) * moveT,
     y: fromPt.y + (ty - fromPt.y) * moveT,
   };
+}
+
+/**
+ * Computes a gentle living displacement around a particle's home position
+ * after the image has finished forming. Mutates no objects — writes to `out`.
+ */
+export function computeIdleOffset(
+  mode: IdleAnimation,
+  tSec: number,
+  homeX: number,
+  homeY: number,
+  cx: number,
+  cy: number,
+  index: number,
+  out: { x: number; y: number }
+): void {
+  if (mode === "none") {
+    out.x = 0;
+    out.y = 0;
+    return;
+  }
+  const dx = homeX - cx;
+  const dy = homeY - cy;
+
+  if (mode === "wave") {
+    out.x = Math.sin(homeY * 0.018 - tSec * 1.9) * 6;
+    out.y = Math.sin(homeX * 0.02 - tSec * 2.2) * 10;
+    return;
+  }
+
+  if (mode === "breathe") {
+    const scale = Math.sin(tSec * 1.45) * 0.055;
+    out.x = dx * scale;
+    out.y = dy * scale;
+    return;
+  }
+
+  if (mode === "ripple") {
+    const dist = Math.hypot(dx, dy) || 1;
+    const wave = Math.sin(dist * 0.048 - tSec * 3.1) * 7.5;
+    const falloff = Math.min(1, dist / 90);
+    const k = (wave * falloff) / dist;
+    out.x = dx * k;
+    out.y = dy * k;
+    return;
+  }
+
+  if (mode === "float") {
+    const phase = (index & 1023) * 0.017;
+    out.x = Math.sin(tSec * 1.05 + phase) * 5 + Math.cos(homeY * 0.015 + tSec * 0.8) * 3;
+    out.y = Math.cos(tSec * 0.92 + phase * 1.3) * 6 + Math.sin(homeX * 0.014 + tSec * 0.7) * 3;
+    return;
+  }
+
+  // swirl
+  const dist = Math.hypot(dx, dy);
+  const angle = Math.sin(tSec * 1.05) * 0.19 * Math.min(1.4, dist / 180);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  out.x = dx * c - dy * s - dx;
+  out.y = dx * s + dy * c - dy;
 }

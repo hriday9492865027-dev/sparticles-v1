@@ -5,6 +5,7 @@ import { PhotoParticlesCanvas } from "../components/PhotoParticlesCanvas";
 import { ImageAtomizerCanvas } from "../components/ImageAtomizerCanvas";
 import { ParticleControls, loadSavedParticleConfig } from "../components/ParticleControls";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "../components/particleConfig";
+import { IDLE_ANIMATION_OPTIONS, type IdleAnimation } from "../components/formationShapes";
 
 type Stats = { count: number; width: number; height: number };
 type EngineMode = "photo-particles" | "atomizer";
@@ -12,6 +13,7 @@ type EngineMode = "photo-particles" | "atomizer";
 export default function HomePage() {
   const [config, setConfig] = useState<ParticleConfig>(DEFAULT_PARTICLE_CONFIG);
   const [engine, setEngine] = useState<EngineMode>("photo-particles");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
@@ -129,32 +131,63 @@ export default function HomePage() {
         <input ref={inputRef} className="file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => loadFile(e.target.files?.[0])}/>
         {error && <p className="error-message">{error}</p>}
 
-        <div className="action-row">
-          <button className="primary-button" onClick={() => src ? replay() : inputRef.current?.click()}>{src ? "↻  Replay formation" : "＋  Choose a photograph"}</button>
-          <div className="engine-switch" role="group" aria-label="Particle engine">
+        <div className="control-studio">
+          <div className="studio-group">
+            <span className="studio-label">Engine</span>
+            <div className="engine-switch" role="group" aria-label="Particle engine">
+              <button
+                type="button"
+                className={engine === "photo-particles" ? "is-active" : ""}
+                onClick={() => { setEngine("photo-particles"); setStats(null); }}
+              >
+                Orbital Dots
+              </button>
+              <button
+                type="button"
+                className={engine === "atomizer" ? "is-active" : ""}
+                onClick={() => { setEngine("atomizer"); setStats(null); }}
+              >
+                Atomizer
+              </button>
+            </div>
+          </div>
+
+          <div className="studio-group studio-group-grow">
+            <span className="studio-label">Motion</span>
+            <div className="engine-switch motion-switch" role="group" aria-label="Post-formation animation">
+              {IDLE_ANIMATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={config.idleAnimation === opt.id ? "is-active" : ""}
+                  onClick={() => setConfig((prev) => ({ ...prev, idleAnimation: opt.id as IdleAnimation }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="studio-actions">
             <button
               type="button"
-              className={engine === "photo-particles" ? "is-active" : ""}
-              onClick={() => { setEngine("photo-particles"); setStats(null); }}
+              className="secondary-button studio-tune-btn"
+              onClick={() => setDrawerOpen((v) => !v)}
             >
-              Orbital Dots
+              ⚙ Fine-tune
             </button>
-            <button
-              type="button"
-              className={engine === "atomizer" ? "is-active" : ""}
-              onClick={() => { setEngine("atomizer"); setStats(null); }}
-            >
-              Atomizer
+            <button className="primary-button" onClick={() => src ? replay() : inputRef.current?.click()}>
+              {src ? "↻  Replay" : "＋  Choose photo"}
             </button>
           </div>
-          {src && (
-            <span className="interaction-hint">
-              {engine === "atomizer"
-                ? "MOVE YOUR POINTER OVER THE PARTICLES TO REPEL THEM"
-                : "CLICK & DRAG THROUGH THE PARTICLES TO SCATTER THEM"}
-            </span>
-          )}
         </div>
+        {src && (
+          <p className="studio-hint">
+            {engine === "atomizer"
+              ? "MOVE YOUR POINTER OVER THE PARTICLES TO REPEL THEM"
+              : "CLICK & DRAG THROUGH THE PARTICLES TO SCATTER THEM"}
+          </p>
+        )}
       </section>
 
       <section className="how-row">
@@ -163,7 +196,13 @@ export default function HomePage() {
       </section>
 
       <footer className="footer"><span>SPARTICLE © 2026</span><span>MADE OF LIGHT, PIXEL BY PIXEL.</span></footer>
-      <ParticleControls config={config} onChange={setConfig} stats={stats}/>
+      <ParticleControls
+        config={config}
+        onChange={setConfig}
+        stats={stats}
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+      />
     </main>
   );
 }

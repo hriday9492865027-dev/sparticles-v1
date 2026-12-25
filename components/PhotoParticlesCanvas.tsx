@@ -12,6 +12,7 @@
 import { useEffect, useRef } from "react";
 import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "./particleConfig";
 import {
+  computeIdleOffset,
   createFormationMorph,
   getMorphTarget,
   type FormationMorph,
@@ -344,12 +345,16 @@ export function PhotoParticlesCanvas({
           const friction = cfg.friction;
           const orbitSpeed = cfg.orbitSpeed * 0.01;
           const orbitRadius = cfg.orbitRadius;
+          const idleMode = cfg.idleAnimation;
+          const tSec = now * 0.001;
+          const offset = { x: 0, y: 0 };
 
           for (let i = 0; i < len; i++) {
             const p = particles[i];
+            computeIdleOffset(idleMode, tSec, p.homeX, p.homeY, morphCx, morphCy, i, offset);
             const orbitR = orbitRadius * p.orbitOffset;
-            const orbitX = p.homeX + Math.cos(p.orbitAngle) * orbitR;
-            const orbitY = p.homeY + Math.sin(p.orbitAngle) * orbitR;
+            const orbitX = p.homeX + offset.x + Math.cos(p.orbitAngle) * orbitR;
+            const orbitY = p.homeY + offset.y + Math.sin(p.orbitAngle) * orbitR;
             p.orbitAngle += orbitSpeed;
 
             p.vx += (orbitX - p.x) * spring;

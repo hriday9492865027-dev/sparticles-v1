@@ -11,20 +11,31 @@ type ParticleControlsProps = {
   config: ParticleConfig;
   onChange: (next: ParticleConfig) => void;
   stats?: { count: number; width: number; height: number } | null;
-  /** Start open (default true). */
+  /** Controlled open state (optional). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Start open (default false). */
   defaultOpen?: boolean;
 };
 
-const STORAGE_KEY = "photo-particles-config-v2";
+const STORAGE_KEY = "photo-particles-config-v3";
 const DRAWER_WIDTH = "min(22rem, 100vw)";
 
 export function ParticleControls({
   config,
   onChange,
   stats,
+  open: controlledOpen,
+  onOpenChange,
   defaultOpen = false,
 }: ParticleControlsProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(open) : next;
+    if (controlledOpen === undefined) setInternalOpen(value);
+    onOpenChange?.(value);
+  };
   const [copied, setCopied] = useState(false);
 
   const groups = useMemo(() => {

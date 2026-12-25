@@ -1,4 +1,8 @@
+import type { IdleAnimation } from "./formationShapes";
+
 export type ParticleConfig = {
+  /** Post-formation living motion style. */
+  idleAnimation: IdleAnimation;
   /** Pixel sampling step (lower = denser, more particles). */
   particleSamplingStep: number;
   /** Base particle radius in CSS px. */
@@ -38,6 +42,7 @@ export type ParticleConfig = {
 };
 
 export const DEFAULT_PARTICLE_CONFIG: ParticleConfig = {
+  idleAnimation: "wave",
   particleSamplingStep: 1,
   particleBaseRadius: 0.75,
   brightnessSizeScale: 0.35,
