@@ -97,9 +97,9 @@ export function createFormationMorph(
   const infinity = buildInfinity(count, cx, cy, radius);
   const heart = buildHeart(count, cx, cy, radius);
 
-  const stageMs = 680;
-  const holdMs = 240;
-  const settleMs = 900;
+  const stageMs = 1400;
+  const holdMs = 550;
+  const settleMs = 1800;
   const shapes = [ring, spiral, infinity, heart];
   const totalMs = shapes.length * (stageMs + holdMs) + settleMs;
 
@@ -149,12 +149,12 @@ export function getMorphTarget(
   const moveT = segTime >= stageMs ? 1 : easeInOutCubic(segTime / Math.max(1, stageMs));
 
   const toPt = shapes[segIndex][index];
-  // Subtle living spin during the ring and spiral stages
+  // Subtle slow living spin during the ring and spiral stages
   const spin =
     segIndex === 0
-      ? (elapsed / 1000) * 0.45
+      ? (elapsed / 1000) * 0.22
       : segIndex === 1
-        ? ((elapsed - segLen) / 1000) * 0.9
+        ? ((elapsed - segLen) / 1000) * 0.4
         : 0;
 
   let tx = toPt.x;

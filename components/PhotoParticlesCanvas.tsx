@@ -4,8 +4,9 @@
  * Adapted from ThorOdinson246/photo-particles (MIT License)
  * https://github.com/ThorOdinson246/photo-particles
  *
- * Converts an uploaded photo into an interactive colored particle cloud
- * with O(n) spring-to-home physics, gentle orbital drift, and click/drag repulsion.
+ * Renders tens of thousands of tiny, true-color HD particles using a fast
+ * ImageData pixel buffer for silky-smooth 60 FPS motion, a slow multi-shape
+ * morph intro, gentle orbital drift, and click/drag scatter physics.
  */
 
 import { useEffect, useRef } from "react";
@@ -23,95 +24,24 @@ type PhotoParticlesCanvasProps = {
   onStats?: (stats: { count: number; width: number; height: number }) => void;
 };
 
-class PhotoParticle {
+type HDParticle = {
   x: number;
   y: number;
   homeX: number;
   homeY: number;
-  radius: number;
-  color: string;
   vx: number;
   vy: number;
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+  size: number;
   orbitAngle: number;
   orbitOffset: number;
-  maxSpeed = 30;
-  minDesiredSpeed = 0.01;
+};
 
-  constructor(
-    x: number,
-    y: number,
-    radius: number,
-    color: string,
-    homeX: number,
-    homeY: number
-  ) {
-    this.x = x;
-    this.y = y;
-    this.homeX = homeX;
-    this.homeY = homeY;
-    this.radius = radius;
-    this.color = color;
-    this.vx = (Math.random() - 0.5) * 0.2;
-    this.vy = (Math.random() - 0.5) * 0.2;
-    this.orbitAngle = Math.random() * Math.PI * 2;
-    this.orbitOffset = 0.5 + Math.random();
-  }
-
-  update(canvasWidth: number, canvasHeight: number, cfg: ParticleConfig) {
-    const orbitR = cfg.orbitRadius * this.orbitOffset;
-    const orbitX = this.homeX + Math.cos(this.orbitAngle) * orbitR;
-    const orbitY = this.homeY + Math.sin(this.orbitAngle) * orbitR;
-    this.orbitAngle += cfg.orbitSpeed * 0.01;
-
-    const dx = this.x - orbitX;
-    const dy = this.y - orbitY;
-
-    this.vx += -dx * cfg.springConstant;
-    this.vy += -dy * cfg.springConstant;
-
-    this.x += this.vx;
-    this.y += this.vy;
-
-    // Bouncy boundary containment
-    const margin = 5;
-    if (this.x - this.radius < margin) {
-      this.x = margin + this.radius;
-      this.vx *= -0.8;
-    }
-    if (this.x + this.radius > canvasWidth - margin) {
-      this.x = canvasWidth - margin - this.radius;
-      this.vx *= -0.8;
-    }
-    if (this.y - this.radius < margin) {
-      this.y = margin + this.radius;
-      this.vy *= -0.8;
-    }
-    if (this.y + this.radius > canvasHeight - margin) {
-      this.y = canvasHeight - margin - this.radius;
-      this.vy *= -0.8;
-    }
-
-    this.vx *= cfg.friction;
-    this.vy *= cfg.friction;
-
-    const currentSpeed = Math.hypot(this.vx, this.vy);
-    if (currentSpeed < this.minDesiredSpeed) {
-      this.vx += (Math.random() - 0.5) * 0.001;
-      this.vy += (Math.random() - 0.5) * 0.001;
-    }
-    if (currentSpeed > this.maxSpeed) {
-      this.vx = (this.vx / currentSpeed) * this.maxSpeed;
-      this.vy = (this.vy / currentSpeed) * this.maxSpeed;
-    }
-  }
-
-  draw(ctx: CanvasRenderingContext2D) {
-    ctx.beginPath();
-    ctx.fillStyle = this.color;
-    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
+const MAX_PARTICLES = 48000;
+const BASE_SAMPLE_DIM = 240;
 
 export function PhotoParticlesCanvas({
   src,
@@ -146,7 +76,7 @@ export function PhotoParticlesCanvas({
     let cancelled = false;
     let animationId: number | null = null;
     let visible = true;
-    let particles: PhotoParticle[] = [];
+    let particles: HDParticle[] = [];
     let isDragging = false;
     let touchX = 0;
     let touchY = 0;
@@ -156,8 +86,9 @@ export function PhotoParticlesCanvas({
     let morph: FormationMorph | null = null;
     let morphCx = 0;
     let morphCy = 0;
-
-    const sampleSize = 140;
+    let canvasW = 0;
+    let canvasH = 0;
+    let frameData: ImageData | null = null;
 
     const buildParticles = () => {
       if (!loadedImg || !loadedImg.naturalWidth || !loadedImg.naturalHeight) return;
@@ -167,8 +98,8 @@ export function PhotoParticlesCanvas({
       const cfg = configRef.current;
       const padding = Math.max(0, cfg.overflowPadding);
 
-      const canvasW = wrapW + padding * 2;
-      const canvasH = wrapH + padding * 2;
+      canvasW = wrapW + padding * 2;
+      canvasH = wrapH + padding * 2;
       canvas.width = canvasW;
       canvas.height = canvasH;
       canvas.style.position = "absolute";
@@ -178,29 +109,29 @@ export function PhotoParticlesCanvas({
       canvas.style.height = `${canvasH}px`;
       canvas.style.maxWidth = "none";
       canvas.style.maxHeight = "none";
+      frameData = ctx.createImageData(canvasW, canvasH);
+
+      const ir = loadedImg.naturalWidth / loadedImg.naturalHeight;
+      let sampleW = BASE_SAMPLE_DIM;
+      let sampleH = BASE_SAMPLE_DIM;
+      if (cfg.circularMask) {
+        sampleW = 210;
+        sampleH = 210;
+      } else if (ir >= 1) {
+        sampleW = BASE_SAMPLE_DIM;
+        sampleH = Math.max(60, Math.round(BASE_SAMPLE_DIM / ir));
+      } else {
+        sampleH = BASE_SAMPLE_DIM;
+        sampleW = Math.max(60, Math.round(BASE_SAMPLE_DIM * ir));
+      }
 
       const tempCanvas = document.createElement("canvas");
+      tempCanvas.width = sampleW;
+      tempCanvas.height = sampleH;
       const tempCtx = tempCanvas.getContext("2d", { willReadFrequently: true });
       if (!tempCtx) return;
 
-      const ir = loadedImg.naturalWidth / loadedImg.naturalHeight;
-      let sampleW = sampleSize;
-      let sampleH = sampleSize;
-      if (cfg.circularMask) {
-        sampleW = 120;
-        sampleH = 120;
-      } else if (ir >= 1) {
-        sampleW = sampleSize;
-        sampleH = Math.max(40, Math.round(sampleSize / ir));
-      } else {
-        sampleH = sampleSize;
-        sampleW = Math.max(40, Math.round(sampleSize * ir));
-      }
-
-      tempCanvas.width = sampleW;
-      tempCanvas.height = sampleH;
       tempCtx.clearRect(0, 0, sampleW, sampleH);
-
       if (cfg.circularMask) {
         tempCtx.save();
         tempCtx.beginPath();
@@ -260,46 +191,57 @@ export function PhotoParticlesCanvas({
       }
 
       const step = Math.max(1, Math.round(cfg.particleSamplingStep));
-      const scaleFactor = cfg.circularMask ? 0.85 : Math.min(1.15, (displayW / sampleW) * 0.28);
-      const next: PhotoParticle[] = [];
+      const estCount = Math.ceil(sampleW / step) * Math.ceil(sampleH / step);
+      const stride = estCount > MAX_PARTICLES ? Math.ceil(Math.sqrt(estCount / MAX_PARTICLES)) : 1;
+      const finalStep = step * stride;
+      const alphaByte = Math.round(Math.min(1, Math.max(0.05, cfg.opacity)) * 255);
 
-      for (let y = 0; y < sampleH; y += step) {
-        for (let x = 0; x < sampleW; x += step) {
+      const next: HDParticle[] = [];
+      for (let y = 0; y < sampleH; y += finalStep) {
+        for (let x = 0; x < sampleW; x += finalStep) {
           const idx = (y * sampleW + x) * 4;
-          const r = imageData[idx];
-          const g = imageData[idx + 1];
-          const b = imageData[idx + 2];
           const a = imageData[idx + 3];
-
-          if (a < 50) continue;
+          if (a < 35) continue;
 
           if (cfg.circularMask) {
             const relX = (x - sampleW / 2) / (sampleW / 2);
             const relY = (y - sampleH / 2) / (sampleH / 2);
-            if (Math.hypot(relX, relY) > 0.95) continue;
+            if (Math.hypot(relX, relY) > 0.96) continue;
           }
 
+          const r = imageData[idx];
+          const g = imageData[idx + 1];
+          const b = imageData[idx + 2];
           const homeX = centerX + ((x + 0.5) / sampleW - 0.5) * displayW;
           const homeY = centerY + ((y + 0.5) / sampleH - 0.5) * displayH;
 
-          const brightness = (r + g + b) / 3;
-          const radius = Math.max(
-            0.4,
-            (cfg.particleBaseRadius + (brightness / 255) * cfg.brightnessSizeScale) *
-              scaleFactor
+          const brightness = (r + g + b) / 3 / 255;
+          const size = Math.max(
+            1,
+            Math.min(
+              4,
+              Math.round((cfg.particleBaseRadius + brightness * cfg.brightnessSizeScale) * 1.4)
+            )
           );
-          const color = `rgba(${r}, ${g}, ${b}, ${cfg.opacity})`;
 
-          // On first build / replay, scatter gently from center so particles gather in
-          let startX = homeX;
-          let startY = homeY;
-          if (firstBuild) {
-            const spread = 1.18 + Math.random() * 0.28;
-            startX = centerX + (homeX - centerX) * spread;
-            startY = centerY + (homeY - centerY) * spread;
-          }
+          const startX = firstBuild ? centerX + (homeX - centerX) * 1.45 : homeX;
+          const startY = firstBuild ? centerY + (homeY - centerY) * 1.45 : homeY;
 
-          next.push(new PhotoParticle(startX, startY, radius, color, homeX, homeY));
+          next.push({
+            x: startX,
+            y: startY,
+            homeX,
+            homeY,
+            vx: 0,
+            vy: 0,
+            r,
+            g,
+            b,
+            a: Math.min(alphaByte, a),
+            size,
+            orbitAngle: Math.random() * Math.PI * 2,
+            orbitOffset: 0.45 + Math.random() * 0.9,
+          });
         }
       }
 
@@ -319,28 +261,28 @@ export function PhotoParticlesCanvas({
       });
     };
 
-    const applyTouchForce = () => {
-      const cfg = configRef.current;
+    const applyTouchForce = (cfg: ParticleConfig) => {
       if (isDragging) {
-        touchForce = Math.min(cfg.touchMaxForce, touchForce + 1.2);
+        touchForce = Math.min(cfg.touchMaxForce, touchForce + 1.0);
       } else {
         touchForce *= 0.88;
       }
 
       if (touchForce > 0.1) {
         const radius = Math.max(10, cfg.touchInfluenceRadius);
-        for (let i = 0; i < particles.length; i++) {
+        const radiusSq = radius * radius;
+        const len = particles.length;
+        for (let i = 0; i < len; i++) {
           const p = particles[i];
           const dx = p.x - touchX;
           const dy = p.y - touchY;
-          const distance = Math.hypot(dx, dy);
-          if (distance < radius && distance > 0) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq < radiusSq && distSq > 0.01) {
+            const distance = Math.sqrt(distSq);
             const normalized = distance / radius;
-            const forceMag = Math.pow(1 - normalized, 2.5) * touchForce * 1.2;
-            const nx = dx / distance;
-            const ny = dy / distance;
-            p.vx += nx * forceMag;
-            p.vy += ny * forceMag;
+            const forceMag = Math.pow(1 - normalized, 2.5) * touchForce * 0.9;
+            p.vx += (dx / distance) * forceMag;
+            p.vy += (dy / distance) * forceMag;
           }
         }
       }
@@ -351,37 +293,111 @@ export function PhotoParticlesCanvas({
         animationId = null;
         return;
       }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const now = performance.now();
-      const cfg = configRef.current;
-      const w = canvas.width;
-      const h = canvas.height;
+      if (frameData && canvasW > 0 && canvasH > 0) {
+        const data = frameData.data;
+        data.fill(0);
 
-      if (morph) {
-        let stillMorphing = false;
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          const target = getMorphTarget(morph, now, i, p.homeX, p.homeY, morphCx, morphCy);
-          if (target) {
-            stillMorphing = true;
-            p.x += (target.x - p.x) * 0.22;
-            p.y += (target.y - p.y) * 0.22;
-            p.vx = 0;
-            p.vy = 0;
-          } else {
-            p.x = p.homeX;
-            p.y = p.homeY;
+        const now = performance.now();
+        const cfg = configRef.current;
+        const len = particles.length;
+        const margin = 4;
+
+        if (morph) {
+          let stillMorphing = false;
+          for (let i = 0; i < len; i++) {
+            const p = particles[i];
+            const target = getMorphTarget(morph, now, i, p.homeX, p.homeY, morphCx, morphCy);
+            if (target) {
+              stillMorphing = true;
+              // Slow, silky glide toward each shape
+              p.x += (target.x - p.x) * 0.09;
+              p.y += (target.y - p.y) * 0.09;
+              p.vx = 0;
+              p.vy = 0;
+            } else {
+              p.x = p.homeX;
+              p.y = p.homeY;
+            }
+
+            const px = ~~p.x;
+            const py = ~~p.y;
+            const sz = p.size;
+            const sx = px < 0 ? 0 : px;
+            const sy = py < 0 ? 0 : py;
+            const ex = px + sz > canvasW ? canvasW : px + sz;
+            const ey = py + sz > canvasH ? canvasH : py + sz;
+            for (let yy = sy; yy < ey; yy++) {
+              let rowIdx = (yy * canvasW + sx) * 4;
+              for (let xx = sx; xx < ex; xx++) {
+                data[rowIdx] = p.r;
+                data[rowIdx + 1] = p.g;
+                data[rowIdx + 2] = p.b;
+                data[rowIdx + 3] = p.a;
+                rowIdx += 4;
+              }
+            }
           }
-          p.draw(ctx);
+          if (!stillMorphing) morph = null;
+        } else {
+          applyTouchForce(cfg);
+          const spring = cfg.springConstant;
+          const friction = cfg.friction;
+          const orbitSpeed = cfg.orbitSpeed * 0.01;
+          const orbitRadius = cfg.orbitRadius;
+
+          for (let i = 0; i < len; i++) {
+            const p = particles[i];
+            const orbitR = orbitRadius * p.orbitOffset;
+            const orbitX = p.homeX + Math.cos(p.orbitAngle) * orbitR;
+            const orbitY = p.homeY + Math.sin(p.orbitAngle) * orbitR;
+            p.orbitAngle += orbitSpeed;
+
+            p.vx += (orbitX - p.x) * spring;
+            p.vy += (orbitY - p.y) * spring;
+            p.x += p.vx;
+            p.y += p.vy;
+
+            if (p.x < margin) {
+              p.x = margin;
+              p.vx *= -0.75;
+            } else if (p.x > canvasW - margin) {
+              p.x = canvasW - margin;
+              p.vx *= -0.75;
+            }
+            if (p.y < margin) {
+              p.y = margin;
+              p.vy *= -0.75;
+            } else if (p.y > canvasH - margin) {
+              p.y = canvasH - margin;
+              p.vy *= -0.75;
+            }
+
+            p.vx *= friction;
+            p.vy *= friction;
+
+            const px = ~~p.x;
+            const py = ~~p.y;
+            const sz = p.size;
+            const sx = px < 0 ? 0 : px;
+            const sy = py < 0 ? 0 : py;
+            const ex = px + sz > canvasW ? canvasW : px + sz;
+            const ey = py + sz > canvasH ? canvasH : py + sz;
+            for (let yy = sy; yy < ey; yy++) {
+              let rowIdx = (yy * canvasW + sx) * 4;
+              for (let xx = sx; xx < ex; xx++) {
+                data[rowIdx] = p.r;
+                data[rowIdx + 1] = p.g;
+                data[rowIdx + 2] = p.b;
+                data[rowIdx + 3] = p.a;
+                rowIdx += 4;
+              }
+            }
+          }
         }
-        if (!stillMorphing) morph = null;
-      } else {
-        applyTouchForce();
-        for (let i = 0; i < particles.length; i++) {
-          particles[i].update(w, h, cfg);
-          particles[i].draw(ctx);
-        }
+
+        ctx.putImageData(frameData, 0, 0);
       }
+
       animationId = requestAnimationFrame(animate);
     };
 

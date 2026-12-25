@@ -144,7 +144,13 @@ export function ImageAtomizerCanvas({
       const offsetX = Math.floor((cw - drawW) / 2);
       const offsetY = Math.floor((ch - drawH) / 2);
       const cfg = configRef.current;
-      const step = Math.max(1, Math.round(cfg.atomizerGap) + 1);
+      const baseStep = Math.max(1, Math.round(cfg.atomizerGap) + 1);
+      const estCount = Math.ceil(drawW / baseStep) * Math.ceil(drawH / baseStep);
+      const maxAtoms = 55000;
+      const step =
+        estCount > maxAtoms
+          ? Math.max(baseStep, Math.ceil(Math.sqrt((drawW * drawH) / maxAtoms)))
+          : baseStep;
       const mono = cfg.atomizerMonochrome;
       const monoRGBA = parseHexColor(cfg.atomizerColor);
 
@@ -214,8 +220,8 @@ export function ImageAtomizerCanvas({
             );
             if (target) {
               stillMorphing = true;
-              p.x += (target.x - p.x) * 0.22;
-              p.y += (target.y - p.y) * 0.22;
+              p.x += (target.x - p.x) * 0.09;
+              p.y += (target.y - p.y) * 0.09;
               p.vx = 0;
               p.vy = 0;
             } else {

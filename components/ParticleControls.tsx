@@ -15,7 +15,7 @@ type ParticleControlsProps = {
   defaultOpen?: boolean;
 };
 
-const STORAGE_KEY = "photo-particles-config-v1";
+const STORAGE_KEY = "photo-particles-config-v2";
 const DRAWER_WIDTH = "min(22rem, 100vw)";
 
 export function ParticleControls({
