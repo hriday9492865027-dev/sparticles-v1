@@ -1,0 +1,119 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ParticlePortrait } from "../components/ParticlePortrait";
+import { ParticleControls, loadSavedParticleConfig } from "../components/ParticleControls";
+import { DEFAULT_PARTICLE_CONFIG, type ParticleConfig } from "../components/particleConfig";
+
+type Stats = { count: number; width: number; height: number };
+
+export default function HomePage() {
+  const [config, setConfig] = useState<ParticleConfig>(DEFAULT_PARTICLE_CONFIG);
+  const [src, setSrc] = useState<string | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [replayKey, setReplayKey] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setConfig(loadSavedParticleConfig());
+    return () => { if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current); };
+  }, []);
+
+  const loadFile = useCallback((file?: File) => {
+    if (!file) return;
+    setError("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please choose a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 18 * 1024 * 1024) {
+      setError("This image is over 18 MB. Choose a smaller image.");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = url;
+      setSrc(url);
+      setFileName(file.name);
+      setStats(null);
+      setReplayKey((n) => n + 1);
+    };
+    probe.onerror = () => { URL.revokeObjectURL(url); setError("This image could not be opened."); };
+    probe.src = url;
+  }, []);
+
+  const clearImage = () => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setSrc(null); setFileName(""); setStats(null); setError("");
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const replay = () => setReplayKey((n) => n + 1);
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">✳</span> SPARTICLE<span className="brand-dot">.</span></a>
+        <div className="top-meta"><span className="live-dot" /> BROWSER-BASED · YOUR PHOTOS STAY LOCAL</div>
+        <a className="github-link" href="https://github.com/" target="_blank" rel="noreferrer">SOURCE ↗</a>
+      </header>
+
+      <section className="hero">
+        <div className="eyebrow"><span /> IMAGE → PARTICLE EXPERIENCE</div>
+        <h1>Make an image<br/><em>move like stardust.</em></h1>
+        <p className="hero-copy">Turn a photograph into a living field of light. Watch every detail gather, drift and return — right in your browser.</p>
+      </section>
+
+      <section className="workspace">
+        <div className="workspace-head">
+          <div><span className="section-kicker">01 / CANVAS</span><h2>Your particle portrait</h2></div>
+          {src && <div className="image-actions"><span className="filename" title={fileName}>{fileName}</span><button className="quiet-button" onClick={clearImage}>Remove image</button></div>}
+        </div>
+
+        <div className={`stage ${dragging ? "is-dragging" : ""}`}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); loadFile(e.dataTransfer.files[0]); }}>
+          {src ? (
+            <div className="portrait-frame" key={replayKey}>
+              <ParticlePortrait key={`${replayKey}-${src}`} src={src} alt="Your photo transformed into particles"
+                config={config} onStats={setStats} objectFit="contain"
+                scatterBleed={{left:.22,right:.22,top:.20,bottom:.20}} />
+            </div>
+          ) : (
+            <button className="upload-prompt" onClick={() => inputRef.current?.click()}>
+              <span className="upload-symbol">＋</span>
+              <strong>Drop your image into the light</strong>
+              <span>or <u>browse files</u> to begin</span>
+              <small>JPG · PNG · WEBP &nbsp; / &nbsp; UP TO 18 MB</small>
+            </button>
+          )}
+          <div className="stage-caption"><span>SPARTICLE / 001</span><span>{src ? (stats ? `${stats.count.toLocaleString()} PARTICLES` : "BUILDING PARTICLES…") : "AWAITING IMAGE"}</span></div>
+        </div>
+
+        <input ref={inputRef} className="file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => loadFile(e.target.files?.[0])}/>
+        {error && <p className="error-message">{error}</p>}
+
+        <div className="action-row">
+          <button className="primary-button" onClick={() => src ? replay() : inputRef.current?.click()}>{src ? "↻  Replay formation" : "＋  Choose a photograph"}</button>
+          {src && <span className="interaction-hint">MOVE YOUR POINTER THROUGH THE PARTICLES TO DISTURB THEM</span>}
+        </div>
+      </section>
+
+      <section className="how-row">
+        <div><span className="section-kicker">02 / THE PROCESS</span><h3>From pixels to particles.</h3></div>
+        <div className="process-steps"><div><b>01</b><span>Sample image<br/>details</span></div><i>→</i><div><b>02</b><span>Map particle<br/>positions</span></div><i>→</i><div><b>03</b><span>Gather into<br/>your portrait</span></div></div>
+      </section>
+
+      <footer className="footer"><span>SPARTICLE © 2026</span><span>MADE OF LIGHT, PIXEL BY PIXEL.</span></footer>
+      <ParticleControls config={config} onChange={setConfig} stats={stats}/>
+    </main>
+  );
+}
